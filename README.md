@@ -17,11 +17,15 @@ Kompletné pravidlá, štatistiky jednotiek, terénne modifikátory a štartovac
 ## 🗺️ Mapa kampane
 ![Mapa Riverlands](./riverlands-map.png)
 
+## 🎮 Webová hra
+Otvor `index.html` v prehliadači. Mapa Riverlands a žetóny sa načítajú automaticky a hra sa spustí hneď v režime pre dvoch hráčov. Cez **Nová hra** si môžeš vybrať aj hru proti AI; vlastnú mapu možno nahrať len ako voliteľnú náhradu.
+
 ---
 
 ## 🚀 Aktuálny stav a plán (Roadmap)
 - [x] Prvý návrh a vygenerovanie hexovej mapy Riverlands
 - [x] Pravidlá a štartovací setup (`v0.1`)
 - [x] Prvý testovací zápas (playtest) a úprava balancu (`v0.2`)
+- [x] Interaktívna webová verzia hry
 - [ ] Ďalšie testovanie vyváženosti strán (odveta za Alianciu)
-- [ ] Interaktívna webová verzia hry (`HTML / CSS / JS`) a rozšírenie na veľkú mapu Elarionu
+- [ ] Rozšírenie na veľkú mapu Elarionu

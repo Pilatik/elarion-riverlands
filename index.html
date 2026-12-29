@@ -10,9 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --wood-bg: #17120e;
-      --wood-panel: #261c15;
-      --wood-panel-2: #1e1610;
+      --wood-bg: #20241f;
+      --wood-panel: #30352e;
+      --wood-panel-2: #272c26;
       --gold: #cfa349;
       --gold-light: #eccd82;
       --parchment: #f0e3c4;
@@ -22,7 +22,7 @@
     }
 
     body {
-      background: radial-gradient(circle at top, #251b14 0%, #140f0b 100%);
+      background: #20241f;
       color: #f3e8cf;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       margin: 0;
@@ -35,13 +35,12 @@
     }
 
     .wood-panel {
-      background: linear-gradient(180deg, #2b2018 0%, #1c140f 100%);
+      background: var(--wood-panel);
       border: 1px solid rgba(207, 163, 73, 0.35);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
     }
 
     .gold-btn {
-      background: linear-gradient(180deg, #dfb55e 0%, #a97c2b 100%);
+      background: #cfa349;
       color: #181009;
       border: 1px solid #f4da96;
       transition: all 0.15s ease;
@@ -57,14 +56,14 @@
     }
 
     .dark-btn {
-      background: linear-gradient(180deg, #3b2c21 0%, #271d15 100%);
+      background: #3a4038;
       color: #f3e8cf;
       border: 1px solid rgba(207, 163, 73, 0.38);
       transition: all 0.15s ease;
     }
     .dark-btn:hover:not(:disabled) {
       border-color: #eccd82;
-      background: linear-gradient(180deg, #4b382a 0%, #31241a 100%);
+      background: #485044;
     }
     .dark-btn:disabled {
       opacity: 0.38;
@@ -145,8 +144,8 @@
     <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 relative">
       <!-- Nahrať vlastnú mapu -->
       <input type="file" id="mapFileInput" accept="image/*" class="hidden" />
-      <button id="btnUploadMap" class="gold-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 shadow">
-        🗺️ Nahrať vlastnú mapu
+      <button id="btnUploadMap" class="dark-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
+        🗺️ Vymeniť mapu
       </button>
 
       <!-- Nastavenie mriežky -->
@@ -254,7 +253,7 @@
 
         <!-- Indikátor zdroja mapy (v rohu dole vľavo) -->
         <div id="mapSourceBadge" class="absolute bottom-2 left-2 z-20 bg-[#1c140f]/80 border border-[#cfa349]/40 px-2.5 py-1 rounded-md text-[10px] text-[#d8c49e]">
-          Podklad: Náhradná pergamenová mapa (klikni na „Nahrať vlastnú mapu“)
+          Mapa Riverlands
         </div>
       </div>
 
@@ -333,7 +332,7 @@
   </main>
 
   <!-- MODÁL: VÝBER REŽIMU -->
-  <div id="modalStart" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div id="modalStart" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="wood-panel rounded-2xl max-w-md w-full p-6 border-2 border-[#cfa349] text-center shadow-2xl">
       <div class="text-4xl mb-2">⚔️🏰</div>
       <h2 class="font-fantasy text-2xl font-bold text-[#eccd82]">Elarion: Riverlands</h2>
@@ -1498,17 +1497,25 @@
     // 8. NAČÍTANIE MAPY, SPRITOV A OVLÁDANIE MRIEŽKY
     // =========================================================================
     function initAssetsAndEvents() {
-      // Automatický pokus o načítanie ./riverlands-map.png
       const mapImg = document.getElementById('customMapImg');
-      mapImg.onload = () => {
+      const fallbackMap = document.getElementById('fallbackMapSvg');
+      const mapBadge = document.getElementById('mapSourceBadge');
+      let mapName = 'Riverlands';
+      const showMap = () => {
         mapImg.classList.remove('hidden');
-        document.getElementById('fallbackMapSvg').classList.add('hidden');
-        document.getElementById('mapSourceBadge').textContent = 'Podklad: Vlastná ilustrovaná mapa ✓';
+        fallbackMap.classList.add('hidden');
+        mapBadge.textContent = `Mapa: ${mapName} ✓`;
       };
-      mapImg.onerror = () => {
+      const showFallback = () => {
         mapImg.classList.add('hidden');
-        document.getElementById('fallbackMapSvg').classList.remove('hidden');
+        fallbackMap.classList.remove('hidden');
+        mapBadge.textContent = 'Záložná mapa';
       };
+      mapImg.onload = showMap;
+      mapImg.onerror = showFallback;
+      if (mapImg.complete) {
+        mapImg.naturalWidth ? showMap() : showFallback();
+      }
 
       // Pokus o načítanie PNG žetónov z ./assets/
       Object.keys(sprites).forEach(k => {
@@ -1517,15 +1524,15 @@
         img.src = sprites[k].src;
       });
 
-      // Tlačidlo Nahrať vlastnú mapu z počítača
+      // Voliteľná výmena mapy za vlastný obrázok
       const fileInput = document.getElementById('mapFileInput');
       document.getElementById('btnUploadMap').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const url = URL.createObjectURL(file);
+        mapName = file.name;
         mapImg.src = url;
-        document.getElementById('mapSourceBadge').textContent = `Podklad: ${file.name} ✓`;
       });
 
       // Popover: Nastavenie mriežky
@@ -1579,11 +1586,9 @@
     }
 
     window.onload = function () {
-      state.grid = buildInitialGrid();
-      state.units = buildInitialUnits();
       renderFallbackParchmentMap();
       initAssetsAndEvents();
-      renderAll();
+      startGame('hotseat');
     };
   </script>
 </body>
