@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elarion: Kampaň Riverlands (v0.2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --wood-bg: #17120e;
+      --wood-panel: #261c15;
+      --wood-panel-2: #1e1610;
+      --gold: #cfa349;
+      --gold-light: #eccd82;
+      --parchment: #f0e3c4;
+      --royal-blue: #1e4273;
+      --crimson: #8f1d24;
+      --valen-green: #2d5a3c;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #251b14 0%, #140f0b 100%);
+      color: #f3e8cf;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .font-fantasy {
+      font-family: 'Cinzel', Georgia, serif;
+      letter-spacing: 0.03em;
+    }
+
+    .wood-panel {
+      background: linear-gradient(180deg, #2b2018 0%, #1c140f 100%);
+      border: 1px solid rgba(207, 163, 73, 0.35);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .gold-btn {
+      background: linear-gradient(180deg, #dfb55e 0%, #a97c2b 100%);
+      color: #181009;
+      border: 1px solid #f4da96;
+      transition: all 0.15s ease;
+    }
+    .gold-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .gold-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .dark-btn {
+      background: linear-gradient(180deg, #3b2c21 0%, #271d15 100%);
+      color: #f3e8cf;
+      border: 1px solid rgba(207, 163, 73, 0.38);
+      transition: all 0.15s ease;
+    }
+    .dark-btn:hover:not(:disabled) {
+      border-color: #eccd82;
+      background: linear-gradient(180deg, #4b382a 0%, #31241a 100%);
+    }
+    .dark-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* 16:9 herná doska */
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #d8c79d;
+      overflow: hidden;
+      border: 2px solid #8a6839;
+      box-shadow: inset 0 0 40px rgba(30, 18, 8, 0.45), 0 14px 34px rgba(0, 0, 0, 0.65);
+    }
+
+    .hex-cell {
+      cursor: pointer;
+      transition: fill 0.12s ease, stroke-opacity 0.12s ease;
+    }
+    .hex-cell:hover {
+      fill: rgba(255, 240, 195, 0.16);
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { stroke-opacity: 0.95; stroke-width: 3.5; }
+      50% { stroke-opacity: 0.4; stroke-width: 2; }
+    }
+    .pulse-ring {
+      animation: pulseRing 1.5s infinite ease-in-out;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+      18% { opacity: 1; transform: translateY(0) scale(1.05); }
+      80% { opacity: 1; transform: translateY(-18px) scale(1); }
+      100% { opacity: 0; transform: translateY(-30px) scale(0.95); }
+    }
+    .combat-float {
+      animation: floatUp 1.6s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .banner-pop {
+      animation: bannerPop 0.22s ease-out forwards;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #19120d; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #6b5031; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HORNÁ LIŠTA -->
+  <header class="wood-panel px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-full bg-[#3a291d] border border-[#cfa349] flex items-center justify-center text-lg shadow">
+        ⚔️
+      </div>
+      <div>
+        <h1 class="font-fantasy text-base sm:text-lg font-bold text-[#eccd82] leading-tight">
+          Elarion: Kampaň Riverlands <span class="text-xs font-sans font-normal text-[#bfa882]">v0.2</span>
+        </h1>
+        <div class="flex items-center gap-2 text-[11px] text-[#cbb692]">
+          <span id="headerRound">Kolo 1 / 6</span>
+          <span>•</span>
+          <span id="headerTurn" class="font-semibold text-red-300">Aliancia na ťahu</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 relative">
+      <!-- Nahrať vlastnú mapu -->
+      <input type="file" id="mapFileInput" accept="image/*" class="hidden" />
+      <button id="btnUploadMap" class="gold-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 shadow">
+        🗺️ Nahrať vlastnú mapu
+      </button>
+
+      <!-- Nastavenie mriežky -->
+      <button id="btnGridSettings" class="dark-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1">
+        ⚙️ Mriežka
+      </button>
+
+      <!-- Pravidlá -->
+      <button id="btnRules" class="dark-btn px-2.5 py-1.5 rounded-lg text-xs font-medium">
+        📜 Pravidlá
+      </button>
+
+      <!-- Režim / Nová hra -->
+      <button id="btnNewGame" class="dark-btn px-2.5 py-1.5 rounded-lg text-xs font-medium">
+        🔄 Nová hra
+      </button>
+
+      <!-- Popover: Nastavenie mriežky -->
+      <div id="gridSettingsPanel" class="hidden absolute right-0 top-11 w-72 wood-panel rounded-xl p-3.5 border border-[#cfa349] z-40 shadow-2xl">
+        <div class="flex items-center justify-between mb-2.5 border-b border-[#4a3728] pb-1.5">
+          <span class="font-fantasy text-xs font-bold text-[#eccd82]">⚙️ Nastavenie hexovej mriežky</span>
+          <button id="btnResetGrid" class="text-[11px] text-[#eccd82] hover:underline">Reset</button>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <div class="flex justify-between text-[#cbb692] mb-0.5">
+              <span>Priehľadnosť mriežky</span>
+              <span id="valOpacity">55%</span>
+            </div>
+            <input id="slOpacity" type="range" min="0" max="100" value="55" class="w-full accent-[#cfa349]" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[#cbb692] mb-0.5">
+              <span>Posun X (Offset X)</span>
+              <span id="valOffX">0 px</span>
+            </div>
+            <input id="slOffX" type="range" min="-80" max="80" value="0" class="w-full accent-[#cfa349]" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[#cbb692] mb-0.5">
+              <span>Posun Y (Offset Y)</span>
+              <span id="valOffY">0 px</span>
+            </div>
+            <input id="slOffY" type="range" min="-80" max="80" value="0" class="w-full accent-[#cfa349]" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[#cbb692] mb-0.5">
+              <span>Mierka (Scale)</span>
+              <span id="valScale">100%</span>
+            </div>
+            <input id="slScale" type="range" min="80" max="120" value="100" class="w-full accent-[#cfa349]" />
+          </div>
+
+          <label class="flex items-center justify-between pt-1 border-t border-[#4a3728] cursor-pointer">
+            <span class="text-[#e8dbc0]">Zobraziť súradnice (A1–N8)</span>
+            <input id="chkCoords" type="checkbox" checked class="accent-[#cfa349] w-4 h-4" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- HLAVNÁ PLOCHA -->
+  <main class="flex-1 flex flex-col xl:flex-row gap-3 p-3 max-w-[1680px] w-full mx-auto items-start">
+
+    <!-- ĽAVÁ / STREDNÁ ČASŤ: 16:9 INTERAKTÍVNA MAPA -->
+    <section class="w-full xl:flex-1 flex flex-col gap-2">
+      <div class="board-wrapper rounded-xl" id="boardWrapper">
+        <!-- Vrstva 1: Podkladová mapa (obrázok alebo ručne kreslený SVG fallback) -->
+        <svg id="fallbackMapSvg" viewBox="0 0 1600 900" class="absolute inset-0 w-full h-full object-cover" preserveAspectRatio="xMidYMid slice"></svg>
+        <img id="customMapImg" src="./riverlands-map.png" alt="Mapa Riverlands" class="hidden absolute inset-0 w-full h-full object-fill select-none pointer-events-none" />
+
+        <!-- Vrstva 2: Interaktívna hexová mriežka a žetóny -->
+        <svg id="gameSvg" viewBox="0 0 1600 900" class="absolute inset-0 w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="tokenShadow" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#120b06" flood-opacity="0.72" />
+            </filter>
+            <!-- Kruhové orezanie pre sprite žetóny -->
+            <clipPath id="unitClip">
+              <circle cx="0" cy="0" r="31" />
+            </clipPath>
+          </defs>
+          <g id="gridTransformGroup">
+            <g id="layerHexes"></g>
+            <g id="layerHighlights"></g>
+            <g id="layerCoords"></g>
+            <g id="layerUnits"></g>
+            <g id="layerEffects"></g>
+          </g>
+        </svg>
+
+        <!-- Banner pre výsledok boja / hodu kockou -->
+        <div id="diceBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 wood-panel px-4 py-2.5 rounded-xl border-2 border-[#cfa349] shadow-2xl text-center min-w-[270px] max-w-[92%] banner-pop">
+          <div id="diceBannerTitle" class="font-fantasy text-sm font-bold text-[#eccd82]"></div>
+          <div id="diceBannerBody" class="text-xs text-[#f3e8cf] mt-0.5"></div>
+        </div>
+
+        <!-- Indikátor AI -->
+        <div id="aiBadge" class="hidden absolute top-3 right-3 z-20 bg-[#1c140f]/92 border border-[#cfa349] px-3 py-1.5 rounded-full text-xs text-[#eccd82] flex items-center gap-2 shadow-lg">
+          <span class="w-2 h-2 rounded-full bg-[#eccd82] animate-ping"></span>
+          AI plánuje ťah...
+        </div>
+
+        <!-- Indikátor zdroja mapy (v rohu dole vľavo) -->
+        <div id="mapSourceBadge" class="absolute bottom-2 left-2 z-20 bg-[#1c140f]/80 border border-[#cfa349]/40 px-2.5 py-1 rounded-md text-[10px] text-[#d8c49e]">
+          Podklad: Náhradná pergamenová mapa (klikni na „Nahrať vlastnú mapu“)
+        </div>
+      </div>
+
+      <!-- Kompaktná legenda pod mapou -->
+      <div class="wood-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[#e5d5b5]">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#2dd4bf]"></span> Dosiahnuteľný hex</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> Cieľ útoku</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#8f1d24] border border-[#cfa349]"></span> Sabotovaná cesta (2 MOV)</span>
+        <span class="flex items-center gap-1.5"><span>🏰</span> Hrad (+1 DEF, strelci ignorujú)</span>
+        <span class="flex items-center gap-1.5"><span>🌉</span> Most (+1 DEF, Pechota +2 DEF)</span>
+        <span class="flex items-center gap-1.5"><span>🌲</span> Les (2 MOV, +1 DEF)</span>
+      </div>
+    </section>
+
+    <!-- PRAVÝ TAKTICKÝ PANEL -->
+    <aside class="w-full xl:w-[350px] flex flex-col gap-3">
+
+      <!-- Stav kola a aktívna frakcia -->
+      <div class="wood-panel rounded-xl p-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-[#bfa882]">Kampaň Riverlands</div>
+            <div id="roundDisplay" class="font-fantasy text-xl font-bold text-[#eccd82]">Kolo 1 / 6</div>
+          </div>
+          <div id="factionBadge" class="px-3 py-1.5 rounded-lg text-xs font-bold border shadow text-center">
+            ⚔️ Aliancia
+          </div>
+        </div>
+        <div class="text-[11px] text-[#bfa882] mt-2 pt-2 border-t border-[#473526] flex items-center justify-between">
+          <span id="modeDisplay">Režim: —</span>
+          <span id="reinforcementDisplay" class="text-[#eccd82]">Posily: 4. kolo</span>
+        </div>
+      </div>
+
+      <!-- Karta vybranej jednotky -->
+      <div class="wood-panel rounded-xl p-3.5">
+        <div class="text-[10px] uppercase tracking-wider text-[#bfa882] mb-2">Vybraná jednotka</div>
+        <div id="selectedUnitCard" class="text-xs text-[#cbb692]">
+          Klikni na svoju jednotku na mape pre pohyb alebo útok.
+        </div>
+      </div>
+
+      <!-- Špeciálne akcie (1x za ťah) -->
+      <div class="wood-panel rounded-xl p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] uppercase tracking-wider text-[#bfa882]">Špeciálna akcia (1× za ťah)</span>
+          <span id="specialStatus" class="text-[11px] font-semibold text-emerald-400">Dostupná</span>
+        </div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button id="btnDiplomacy" class="dark-btn px-3 py-2 rounded-lg text-xs text-left flex items-center justify-between" disabled>
+            <span>🤝 Diplomacia (Rod Valen)</span>
+            <span class="text-[10px] text-[#bfa882]">Od 2. kola (5–6)</span>
+          </button>
+          <button id="btnRegroup" class="dark-btn px-3 py-2 rounded-lg text-xs text-left flex items-center justify-between" disabled>
+            <span>🏰 Preskupenie v hrade</span>
+            <span class="text-[10px] text-[#bfa882]">+1 HP</span>
+          </button>
+          <button id="btnSabotage" class="dark-btn px-3 py-2 rounded-lg text-xs text-left flex items-center justify-between" disabled>
+            <span>🚧 Sabotáž / Oprava cesty</span>
+            <span class="text-[10px] text-[#bfa882]">Queen's Road</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tlačidlo Ukončiť ťah -->
+      <button id="btnEndTurn" class="gold-btn w-full py-3 rounded-xl font-fantasy font-bold text-base shadow-lg">
+        Ukončiť ťah ➔
+      </button>
+
+      <!-- Kronika bitky -->
+      <div class="wood-panel rounded-xl p-3.5 flex flex-col h-[220px]">
+        <div class="text-[10px] uppercase tracking-wider text-[#bfa882] mb-2">📜 Kronika bitky</div>
+        <div id="combatLog" class="flex-1 overflow-y-auto custom-scroll space-y-1.5 text-xs pr-1"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- MODÁL: VÝBER REŽIMU -->
+  <div id="modalStart" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="wood-panel rounded-2xl max-w-md w-full p-6 border-2 border-[#cfa349] text-center shadow-2xl">
+      <div class="text-4xl mb-2">⚔️🏰</div>
+      <h2 class="font-fantasy text-2xl font-bold text-[#eccd82]">Elarion: Riverlands</h2>
+      <p class="text-xs text-[#cbb692] mt-1 mb-5">
+        Kampaň <strong>Boj o GreyKeep (v0.2)</strong> • 6 kôl • Hexy A1–N8<br />
+        Vyber si, za ktorú stranu chceš veliť:
+      </p>
+      <div class="space-y-2.5">
+        <button onclick="startGame('loyalists')" class="w-full py-3 px-4 rounded-xl bg-[#1e4273] hover:bg-[#275594] border border-[#cfa349] text-left transition flex items-center justify-between">
+          <div>
+            <div class="font-fantasy font-bold text-sm text-white">🛡️ Hrať za Lojalistov (vs AI Aliancia)</div>
+            <div class="text-[11px] text-blue-200">Kráľovná Lyssandra • Udrž GreyKeep do 6. kola</div>
+          </div>
+          <span class="text-lg">👑</span>
+        </button>
+        <button onclick="startGame('alliance')" class="w-full py-3 px-4 rounded-xl bg-[#8f1d24] hover:bg-[#ad252d] border border-[#cfa349] text-left transition flex items-center justify-between">
+          <div>
+            <div class="font-fantasy font-bold text-sm text-white">⚔️ Hrať za Alianciu (vs AI Lojalisti)</div>
+            <div class="text-[11px] text-red-200">Draven / Torren / Balysk • Doby GreyKeep</div>
+          </div>
+          <span class="text-lg">🔥</span>
+        </button>
+        <button onclick="startGame('hotseat')" class="w-full py-3 px-4 rounded-xl dark-btn text-left flex items-center justify-between">
+          <div>
+            <div class="font-fantasy font-bold text-sm text-[#eccd82]">👥 2 hráči (Hotseat na jednom zariadení)</div>
+            <div class="text-[11px] text-[#cbb692]">Striedajte sa v ťahoch na jednej obrazovke</div>
+          </div>
+          <span class="text-lg">🎲</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁL: PRAVIDLÁ v0.2 -->
+  <div id="modalRules" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="wood-panel rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col border-2 border-[#cfa349] shadow-2xl">
+      <div class="p-4 border-b border-[#4a3728] flex items-center justify-between">
+        <h2 class="font-fantasy text-lg sm:text-xl font-bold text-[#eccd82]">📜 Pravidlá kampane Riverlands (v0.2)</h2>
+        <button id="btnCloseRules" class="dark-btn px-3 py-1 rounded-lg text-xs">Zavrieť ✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm text-[#e8dbc0] leading-relaxed">
+        <div>
+          <h3 class="font-fantasy font-bold text-[#eccd82] mb-1">1. Cieľ kampane (6 kôl)</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Aliancia vyhráva</strong>, ak dobyje a udrží <strong>GreyKeep (H5/I5)</strong> na konci ktoréhokoľvek kola (oba hradné hexy pod kontrolou alebo posledný Lojalista v GreyKeepe porazený a hrad obsadený Alianciou), alebo zničí všetkých Lojalistov.</li>
+            <li><strong>Lojalisti vyhrávajú</strong>, ak udržia <strong>GreyKeep</strong> do konca 6. kola, zničia celú Alianciu, alebo obsadia <strong>The Twins (C4)</strong> či <strong>Tábor Draven (B7)</strong>.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-fantasy font-bold text-[#eccd82] mb-1">2. Jednotky</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Pechota:</strong> ATK 3, DEF 4, MOV 2, HP 3 • <em>+1 DEF pri obrane mosta (nesčítava sa s hradom).</em></li>
+            <li><strong>Jazda:</strong> ATK 4, DEF 2, MOV 4, HP 2 • <em>+1 ATK pri útoku na rovine (v lese bonus stráca).</em></li>
+            <li><strong>Strelci:</strong> ATK 3, DEF 1, MOV 2, HP 2 • <em>Útok na 2 hexy bez protiútoku; ignorujú obranný bonus hradu.</em></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-fantasy font-bold text-[#eccd82] mb-1">3. Boj a Obkľúčenie</h3>
+          <p>Útočník hodí <code>1d6 + ATK + bonusy</code> proti obrancovi <code>1d6 + DEF + terén</code>. Pri <strong>Obkľúčení</strong> (cieľ susedí s 2+ nepriateľmi) má útočník <strong>+1 ATK</strong>. Ak útočník vyhrá, obranca stráca <strong>1 HP</strong> (pri rozdiele 3+ až <strong>2 HP</strong>). Ak obranca v boji nablízko vyhrá o 3+, útočník stratí <strong>1 HP</strong> z protiútoku.</p>
+        </div>
+        <div>
+          <h3 class="font-fantasy font-bold text-[#eccd82] mb-1">4. Špeciálne akcie a Posily</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Diplomacia (od 2. kola):</strong> Ak máš jednotku na južnom brehu (<strong>G7–I8</strong>) a Rod Valen je neutrálny, hoď 1d6. Na 5–6 sa Pechota Valen (2 HP) pridá k tebe! Ak na neutrálny Rod Valen niekto zaútočí, pridá sa k súperovi.</li>
+            <li><strong>Preskupenie v hrade:</strong> Jednotka v hrade, ktorá v tomto kole nebojovala, si doplní +1 HP.</li>
+            <li><strong>Sabotáž / Oprava cesty:</strong> Na hexe Kráľovninej cesty prepne úsek medzi normálnou (0,5 MOV) a sabotovanou cestou (2 MOV). Na začiatku je sabotovaný hex <strong>L5</strong>.</li>
+            <li><strong>Posily (4. kolo):</strong> Na začiatku ťahu Lojalistov v 4. kole dorazí <strong>Kráľovská jazda</strong> na východný okraj cesty (N5/M4).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁL: VÍŤAZSTVO -->
+  <div id="modalVictory" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="wood-panel rounded-2xl max-w-md w-full p-6 border-2 border-[#cfa349] text-center shadow-2xl">
+      <div id="victoryIcon" class="text-5xl mb-2">👑</div>
+      <h2 id="victoryTitle" class="font-fantasy text-2xl font-bold text-[#eccd82]">Víťazstvo!</h2>
+      <p id="victoryDesc" class="text-sm text-[#e8dbc0] mt-2 mb-6"></p>
+      <button onclick="openModeModal()" class="gold-btn px-6 py-2.5 rounded-xl font-fantasy font-bold text-sm">
+        Hrať znova 🔄
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURÁCIA 14x8 HEXOVEJ MRIEŽKY (A1 – N8) A PRAVIDIEL v0.2
+    // =========================================================================
+    const COLS = 14; // A .. N
+    const ROWS = 8;  // 1 .. 8
+    const COL_LETTERS = 'ABCDEFGHIJKLMN'.split('');
+
+    // Geometria pointy-top hexov tak, aby 14x8 presne sadlo na 1600x900 (16:9)
+    const HEX_R = 62;
+    const HEX_W = Math.sqrt(3) * HEX_R; // ~107.38
+    const HEX_H = 2 * HEX_R;            // 124
+    const BASE_OFF_X = 66;
+    const BASE_OFF_Y = 92;
+
+    const TERRAIN = {
+      plains:    { name: 'Rovina',           cost: 1,        def: 0 },
+      road:      { name: 'Kráľovnina cesta', cost: 0.5,      def: 0 },
+      sabotaged: { name: 'Sabotovaná cesta', cost: 2,        def: 0 },
+      forest:    { name: 'Les',              cost: 2,        def: 1 },
+      river:     { name: 'Rieka',            cost: Infinity, def: 0 },
+      bridge:    { name: 'Most',             cost: 1,        def: 1 },
+      castle:    { name: 'Hrad',             cost: 1,        def: 1 }
+    };
+
+    const UNIT_TYPES = {
+      infantry: { label: 'Pechota', atk: 3, def: 4, mov: 2, maxHp: 3, range: 1, ability: '+1 DEF pri obrane mosta (nesčítava sa s hradom)' },
+      cavalry:  { label: 'Jazda',   atk: 4, def: 2, mov: 4, maxHp: 2, range: 1, ability: '+1 ATK pri útoku na rovine (v lese bonus stráca)' },
+      archers:  { label: 'Strelci', atk: 3, def: 1, mov: 2, maxHp: 2, range: 2, ability: 'Útok na 2 hexy bez protiútoku; ignorujú +1 DEF hradu' }
+    };
+
+    // Sledovanie načítaných PNG sprite žetónov
+    const sprites = {
+      loyalists: { src: './assets/tokens-loyalists.png', loaded: false },
+      alliance:  { src: './assets/tokens-alliance.png',  loaded: false },
+      valen:     { src: './assets/token-valen.png',      loaded: false }
+    };
+
+    // Nastavenia zarovnania mriežky
+    const gridCfg = {
+      opacity: 0.55,
+      offX: 0,
+      offY: 0,
+      scale: 1.0,
+      showCoords: true
+    };
+
+    // Globálny stav hry
+    const state = {
+      mode: 'loyalists', // 'loyalists' | 'alliance' | 'hotseat'
+      round: 1,
+      maxRounds: 6,
+      turn: 'alliance',
+      specialUsed: false,
+      gameOver: false,
+      aiBusy: false,
+      grid: [],
+      units: [],
+      selectedUnitId: null,
+      reachable: new Map(),
+      attackable: new Set()
+    };
+
+    // =========================================================================
+    // 2. SÚRADNICE A HEXOVÁ MATEMATIKA (A1–N8, pointy-top odd-r)
+    // =========================================================================
+    function coordToCR(coord) {
+      const col = COL_LETTERS.indexOf(coord[0].toUpperCase());
+      const row = parseInt(coord.slice(1), 10) - 1;
+      return { c: col, r: row };
+    }
+
+    function crToCoord(c, r) {
+      return `${COL_LETTERS[c]}${r + 1}`;
+    }
+
+    function keyOf(c, r) { return `${c},${r}`; }
+
+    function hexToPixel(c, r) {
+      const x = BASE_OFF_X + c * HEX_W + (r % 2 === 1 ? HEX_W / 2 : 0);
+      const y = BASE_OFF_Y + r * (HEX_H * 0.75);
+      return { x, y };
+    }
+
+    function hexPoints(cx, cy, radius = HEX_R - 1) {
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 180) * (60 * i - 30);
+        pts.push(`${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`);
+      }
+      return pts.join(' ');
+    }
+
+    function offsetToCube(c, r) {
+      const q = c - (r - (r & 1)) / 2;
+      const z = r;
+      const y = -q - z;
+      return { x: q, y, z };
+    }
+
+    function hexDistance(c1, r1, c2, r2) {
+      const a = offsetToCube(c1, r1);
+      const b = offsetToCube(c2, r2);
+      return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
+    }
+
+    function getNeighbors(c, r) {
+      const dirs = (r % 2 === 0)
+        ? [[-1, 0], [1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]]
+        : [[-1, 0], [1, 0], [0, -1], [1, -1], [0, 1], [1, 1]];
+      const res = [];
+      for (const [dc, dr] of dirs) {
+        const nc = c + dc, nr = r + dr;
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS) res.push({ c: nc, r: nr });
+      }
+      return res;
+    }
+
+    // =========================================================================
+    // 3. INICIALIZÁCIA MAPY RIVERLANDS (A1–N8) A JEDNOTIEK (v0.2)
+    // =========================================================================
+    function buildInitialGrid() {
+      const grid = [];
+      for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+          row.push({ c, r, terrain: 'plains', isQueensRoad: false });
+        }
+        grid.push(row);
+      }
+
+      const setCoords = (list, terrain, markRoad = false) => {
+        list.forEach(code => {
+          const { c, r } = coordToCR(code);
+          if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+            grid[r][c].terrain = terrain;
+            if (markRoad) grid[r][c].isQueensRoad = true;
+          }
+        });
+      };
+
+      // Hlavná rieka + južná vetva
+      setCoords(['A3','B4','D5','E5','F5','H4','I4','J3','K2','K1','J1','H6','I7','J8'], 'river');
+
+      // Lesy: Greenwoods (sever) a Southern Woods (juh)
+      setCoords(['G1','H1','F2','G2','H2','G3','H3','E6','F6','E7','F7','F8'], 'forest');
+
+      // Kráľovnina cesta (Queen's Road)
+      setCoords(['A1','B2','C2','D2','E3','F3','G4','J5','K5','M5','N5','M4'], 'road', true);
+
+      // Sabotovaný úsek cesty na L5 (v0.2)
+      setCoords(['L5'], 'sabotaged', true);
+
+      // Mosty (C4 The Twins, G5 Stone Bridge, I6 South Bridge)
+      setCoords(['C4','G5','I6'], 'bridge');
+      // G5 je zároveň súčasťou Queen's Road
+      grid[4][6].isQueensRoad = true;
+
+      // Hrady: GreyKeep (H5, I5) a Castle Villard (K6)
+      setCoords(['H5','I5','K6'], 'castle');
+
+      return grid;
+    }
+
+    function buildInitialUnits() {
+      let id = 1;
+      const mk = (faction, type, house, name, coord, customHp = null) => {
+        const { c, r } = coordToCR(coord);
+        const base = UNIT_TYPES[type];
+        return {
+          id: id++,
+          faction,
+          type,
+          house,
+          name,
+          c,
+          r,
+          hp: customHp ?? base.maxHp,
+          maxHp: customHp ?? base.maxHp,
+          moved: false,
+          attacked: false
+        };
+      };
+
+      return [
+        // Aliancia (5 jednotiek)
+        mk('alliance', 'cavalry',  'Torren', 'Jazda Torren',   'A1'),
+        mk('alliance', 'infantry', 'Torren', 'Pechota Torren', 'B3'),
+        mk('alliance', 'archers',  'Torren', 'Strelci Torren', 'C4'),
+        mk('alliance', 'infantry', 'Balysk', 'Pechota Balysk', 'B7'),
+        mk('alliance', 'cavalry',  'Draven', 'Jazda Draven',   'C7'),
+
+        // Lojalisti (4 jednotky + 1 posila v 4. kole)
+        mk('loyalists', 'infantry', 'Vance',   'Pechota Vance',   'H5'),
+        mk('loyalists', 'archers',  'Vance',   'Strelci Vance',   'I5'),
+        mk('loyalists', 'cavalry',  'Vance',   'Jazda Vance',     'J5'),
+        mk('loyalists', 'infantry', 'Villard', 'Pechota Villard', 'K6'),
+
+        // Neutrálny Rod Valen (2 HP)
+        mk('neutral', 'infantry', 'Valen', 'Pechota Valen', 'H7', 2)
+      ];
+    }
+
+    // =========================================================================
+    // 4. FALLBACK PERGAMENOVÁ MAPA (AK ./riverlands-map.png NIE JE DOSTUPNÁ)
+    // =========================================================================
+    function renderFallbackParchmentMap() {
+      const svg = document.getElementById('fallbackMapSvg');
+      const pt = code => {
+        const { c, r } = coordToCR(code);
+        return hexToPixel(c, r);
+      };
+
+      const riverMain = ['A3','B4','C4','D5','E5','F5','G5','H4','I4','J3','K2','K1'].map(pt);
+      const riverSouth = ['G5','H6','I6','I7','J8'].map(pt);
+      const roadPath = ['A1','B2','C2','D2','E3','F3','G4','G5','H5','I5','J5','K5','L5','M5','N5'].map(pt);
+
+      const toPolyline = arr => arr.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+      let forestSvg = '';
+      ['G1','H1','F2','G2','H2','G3','H3','E6','F6','E7','F7','F8'].forEach(code => {
+        const p = pt(code);
+        forestSvg += `
+          <g opacity="0.82">
+            <circle cx="${p.x - 16}" cy="${p.y - 8}" r="22" fill="#5e7f43" stroke="#3c5429" stroke-width="1.5"/>
+            <circle cx="${p.x + 16}" cy="${p.y - 4}" r="20" fill="#6b8f4d" stroke="#3c5429" stroke-width="1.5"/>
+            <circle cx="${p.x}" cy="${p.y + 12}" r="22" fill="#55753b" stroke="#3c5429" stroke-width="1.5"/>
+          </g>`;
+      });
+
+      const twins = pt('C4');
+      const gk1 = pt('H5');
+      const gk2 = pt('I5');
+      const villard = pt('K6');
+      const camp = pt('B7');
+      const valen = pt('H7');
+      const sab = pt('L5');
+      const pass = pt('A1');
+
+      svg.innerHTML = `
+        <defs>
+          <radialGradient id="parchGrad" cx="50%" cy="50%" r="70%">
+            <stop offset="0%" stop-color="#f2e6c9"/>
+            <stop offset="68%" stop-color="#dfd0a8"/>
+            <stop offset="100%" stop-color="#c3ae7e"/>
+          </radialGradient>
+        </defs>
+        <rect width="1600" height="900" fill="url(#parchGrad)" />
+
+        <!-- Dekoratívny rámik mapy -->
+        <rect x="14" y="14" width="1572" height="872" fill="none" stroke="#6d5232" stroke-width="3" opacity="0.6" />
+        <rect x="22" y="22" width="1556" height="856" fill="none" stroke="#8a6b43" stroke-width="1" opacity="0.5" />
+
+        <!-- Lesy -->
+        ${forestSvg}
+
+        <!-- Rieky -->
+        <polyline points="${toPolyline(riverMain)}" fill="none" stroke="#467da3" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" />
+        <polyline points="${toPolyline(riverMain)}" fill="none" stroke="#6da3c7" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" />
+        <polyline points="${toPolyline(riverSouth)}" fill="none" stroke="#467da3" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
+
+        <!-- Kráľovnina cesta -->
+        <polyline points="${toPolyline(roadPath)}" fill="none" stroke="#8b7352" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.8" />
+        <polyline points="${toPolyline(roadPath)}" fill="none" stroke="#e4d6b5" stroke-width="10" stroke-dasharray="10 8" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Sabotáž na L5 -->
+        <g transform="translate(${sab.x},${sab.y})">
+          <path d="M-22,-16 L22,16 M22,-16 L-22,16" stroke="#8f1d24" stroke-width="6" stroke-linecap="round" />
+        </g>
+
+        <!-- Mosty -->
+        <rect x="${pt('G5').x - 26}" y="${pt('G5').y - 12}" width="52" height="24" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
+        <rect x="${pt('I6').x - 24}" y="${pt('I6').y - 11}" width="48" height="22" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
+
+        <!-- Pevnosti a popisy -->
+        <g font-family="Cinzel, Georgia, serif" fill="#3a2818" font-weight="700" text-anchor="middle">
+          <text x="${pass.x + 55}" y="${pass.y - 28}" font-size="16">RIVERLANDS PASS</text>
+          <text x="${twins.x}" y="${twins.y + 44}" font-size="17">THE TWINS</text>
+          <text x="${(gk1.x + gk2.x) / 2}" y="${gk1.y - 36}" font-size="20" fill="#5e1914">GREYKEEP</text>
+          <text x="${villard.x}" y="${villard.y + 46}" font-size="15">CASTLE VILLARD</text>
+          <text x="${camp.x + 50}" y="${camp.y + 52}" font-size="16">DRAVEN / BALYSK</text>
+          <text x="${valen.x}" y="${valen.y + 48}" font-size="16">HOUSE OF VALEN</text>
+          <text x="820" y="130" font-size="18" fill="#2c4520">GREENWOODS</text>
+          <text x="1420" y="455" font-size="15">QUEEN'S ROAD</text>
+        </g>
+      `;
+    }
+
+    // =========================================================================
+    // 5. HERNÁ LOGIKA: POHYB, BOJ, ŠPECIÁLNE AKCIE, POSILY, VÍŤAZSTVO
+    // =========================================================================
+    function startGame(mode) {
+      state.mode = mode;
+      state.round = 1;
+      state.turn = 'alliance';
+      state.specialUsed = false;
+      state.gameOver = false;
+      state.aiBusy = false;
+      state.grid = buildInitialGrid();
+      state.units = buildInitialUnits();
+      state.selectedUnitId = null;
+      state.reachable.clear();
+      state.attackable.clear();
+
+      document.getElementById('modalStart').classList.add('hidden');
+      document.getElementById('modalVictory').classList.add('hidden');
+      document.getElementById('combatLog').innerHTML = '';
+
+      addLog(`⚔️ <strong>Kampaň Riverlands začala!</strong> Kolo 1 – na ťahu je Aliancia.`, 'gold');
+      renderAll();
+
+      if (isAiTurn()) runAiTurn();
+    }
+
+    function openModeModal() {
+      document.getElementById('modalVictory').classList.add('hidden');
+      document.getElementById('modalStart').classList.remove('hidden');
+    }
+
+    function isAiTurn() {
+      if (state.gameOver) return false;
+      return (state.mode === 'loyalists' && state.turn === 'alliance')
+          || (state.mode === 'alliance' && state.turn === 'loyalists');
+    }
+
+    function getUnitAt(c, r) {
+      return state.units.find(u => u.hp > 0 && u.c === c && u.r === r) || null;
+    }
+
+    function getUnitById(id) {
+      return state.units.find(u => u.hp > 0 && u.id === id) || null;
+    }
+
+    function computeReachable(unit) {
+      const result = new Map();
+      if (unit.moved || unit.attacked) return result;
+      const maxMov = UNIT_TYPES[unit.type].mov;
+      const dist = new Map();
+      dist.set(keyOf(unit.c, unit.r), 0);
+      const queue = [{ c: unit.c, r: unit.r, cost: 0 }];
+
+      while (queue.length > 0) {
+        queue.sort((a, b) => a.cost - b.cost);
+        const curr = queue.shift();
+        if (curr.cost > (dist.get(keyOf(curr.c, curr.r)) ?? Infinity)) continue;
+
+        for (const n of getNeighbors(curr.c, curr.r)) {
+          const tile = state.grid[n.r][n.c];
+          const moveCost = TERRAIN[tile.terrain].cost;
+          if (!isFinite(moveCost)) continue;
+
+          const occupant = getUnitAt(n.c, n.r);
+          if (occupant && occupant.faction !== unit.faction) continue;
+
+          const nextCost = curr.cost + moveCost;
+          if (nextCost <= maxMov + 0.001) {
+            const nk = keyOf(n.c, n.r);
+            if (nextCost < (dist.get(nk) ?? Infinity)) {
+              dist.set(nk, nextCost);
+              queue.push({ c: n.c, r: n.r, cost: nextCost });
+              if (!occupant) result.set(nk, nextCost);
+            }
+          }
+        }
+      }
+      return result;
+    }
+
+    function computeAttackable(unit) {
+      const targets = new Set();
+      if (unit.attacked) return targets;
+      const range = UNIT_TYPES[unit.type].range;
+      for (const other of state.units) {
+        if (other.hp <= 0 || other.faction === unit.faction) continue;
+        if (hexDistance(unit.c, unit.r, other.c, other.r) <= range) {
+          targets.add(other.id);
+        }
+      }
+      return targets;
+    }
+
+    function selectUnit(unitId) {
+      if (state.gameOver || state.aiBusy) return;
+      const unit = getUnitById(unitId);
+      if (!unit || unit.faction !== state.turn) {
+        state.selectedUnitId = null;
+        state.reachable.clear();
+        state.attackable.clear();
+        renderAll();
+        return;
+      }
+      state.selectedUnitId = unit.id;
+      state.reachable = computeReachable(unit);
+      state.attackable = computeAttackable(unit);
+      renderAll();
+    }
+
+    function moveUnit(unit, targetC, targetR) {
+      const from = crToCoord(unit.c, unit.r);
+      const to = crToCoord(targetC, targetR);
+      unit.c = targetC;
+      unit.r = targetR;
+      unit.moved = true;
+      addLog(`🥾 <strong>${unit.name}</strong> sa presunula z ${from} na <strong>${to}</strong>.`);
+      checkImmediateVictory();
+    }
+
+    function resolveCombat(attacker, defender) {
+      const atkStats = UNIT_TYPES[attacker.type];
+      const defStats = UNIT_TYPES[defender.type];
+      const atkTerrain = state.grid[attacker.r][attacker.c].terrain;
+      const defTerrain = state.grid[defender.r][defender.c].terrain;
+      const isRanged = atkStats.range > 1 && hexDistance(attacker.c, attacker.r, defender.c, defender.r) > 1;
+
+      // Útok na neutrálny Rod Valen -> okamžite sa pridá k opačnej frakcii
+      if (defender.faction === 'neutral') {
+        const opp = attacker.faction === 'alliance' ? 'loyalists' : 'alliance';
+        defender.faction = opp;
+        addLog(`🛡️ <strong>Rod Valen</strong> bol napadnutý a pridal sa na stranu <strong>${opp === 'loyalists' ? 'Lojalistov' : 'Aliancie'}</strong>!`, 'gold');
+      }
+
+      // Bonusy útočníka
+      let atkBonus = 0;
+      const notes = [];
+      if (attacker.type === 'cavalry' && atkTerrain !== 'forest' && (defTerrain === 'plains' || atkTerrain === 'plains')) {
+        atkBonus += 1;
+        notes.push('Jazda na rovine +1');
+      }
+      const adjEnemies = getNeighbors(defender.c, defender.r)
+        .map(n => getUnitAt(n.c, n.r))
+        .filter(u => u && u.faction === attacker.faction).length;
+      if (adjEnemies >= 2) {
+        atkBonus += 1;
+        notes.push('Obkľúčenie +1');
+      }
+
+      // Bonusy obrancu
+      let defBonus = 0;
+      if (defTerrain === 'castle') {
+        if (attacker.type === 'archers') {
+          notes.push('Strelci ignorujú hrad');
+        } else {
+          defBonus += 1;
+          notes.push('Hrad +1');
+        }
+      } else if (defTerrain === 'forest') {
+        defBonus += 1;
+        notes.push('Les +1');
+      } else if (defTerrain === 'bridge') {
+        defBonus += 1;
+        notes.push('Most +1');
+        if (defender.type === 'infantry') {
+          defBonus += 1;
+          notes.push('Pechota na moste +1');
+        }
+      }
+
+      const rollA = Math.floor(Math.random() * 6) + 1;
+      const rollD = Math.floor(Math.random() * 6) + 1;
+      const totalA = rollA + atkStats.atk + atkBonus;
+      const totalD = rollD + defStats.def + defBonus;
+
+      attacker.attacked = true;
+      attacker.moved = true;
+
+      let outcome = '';
+      if (totalA > totalD) {
+        const dmg = (totalA - totalD >= 3) ? 2 : 1;
+        defender.hp = Math.max(0, defender.hp - dmg);
+        outcome = `${defender.name} stráca ${dmg} HP${defender.hp === 0 ? ' (ZNIČENÁ!)' : ''}`;
+        spawnFloatingText(defender.c, defender.r, `-${dmg} HP`, '#ef4444');
+      } else {
+        outcome = 'Útok odrazený!';
+        spawnFloatingText(defender.c, defender.r, 'ODRAZENÉ', '#eccd82');
+        if (!isRanged && (totalD - totalA >= 3)) {
+          attacker.hp = Math.max(0, attacker.hp - 1);
+          outcome += ` Protiútok: ${attacker.name} -1 HP${attacker.hp === 0 ? ' (ZNIČENÁ!)' : ''}`;
+          spawnFloatingText(attacker.c, attacker.r, '-1 HP', '#f97316');
+        }
+      }
+
+      showDiceBanner(
+        `⚔️ ${attacker.name} (${totalA}) vs ${defender.name} (${totalD})`,
+        `🎲 Útok: ${rollA}+${atkStats.atk}${atkBonus ? '+' + atkBonus : ''} | Obrana: ${rollD}+${defStats.def}${defBonus ? '+' + defBonus : ''} ➔ ${outcome}`
+      );
+      addLog(
+        `⚔️ <strong>${attacker.name}</strong> (${totalA}) ➔ <strong>${defender.name}</strong> (${totalD}): <strong>${outcome}</strong>` +
+        (notes.length ? ` <span class="text-[#a89578]">[${notes.join(', ')}]</span>` : ''),
+        totalA > totalD ? 'hit' : 'normal'
+      );
+
+      checkImmediateVictory();
+    }
+
+    // Špeciálne akcie (v0.2)
+    function canDiplomacy(faction) {
+      if (state.specialUsed || state.round < 2) return false;
+      const valen = state.units.find(u => u.hp > 0 && u.faction === 'neutral');
+      if (!valen) return false;
+      // Južný breh: stĺpce G–I (6..8), riadky 7–8 (index 6..7)
+      return state.units.some(u =>
+        u.hp > 0 && u.faction === faction && u.c >= 6 && u.c <= 8 && u.r >= 6 && u.r <= 7
+      );
+    }
+
+    function doDiplomacy() {
+      if (!canDiplomacy(state.turn)) return;
+      state.specialUsed = true;
+      const roll = Math.floor(Math.random() * 6) + 1;
+      const valen = state.units.find(u => u.hp > 0 && u.faction === 'neutral');
+      if (roll >= 5 && valen) {
+        valen.faction = state.turn;
+        const fname = state.turn === 'loyalists' ? 'Lojalistov' : 'Aliancie';
+        showDiceBanner(`🤝 Diplomacia ÚSPEŠNÁ! (Hod: ${roll})`, `Rod Valen sa pridal na stranu ${fname}!`);
+        addLog(`🤝 <strong>Diplomacia (hod ${roll}):</strong> Rod Valen sa pridal na stranu <strong>${fname}</strong>!`, 'gold');
+        spawnFloatingText(valen.c, valen.r, 'SPOJENEC!', '#4ade80');
+      } else {
+        showDiceBanner(`🤝 Diplomacia neúspešná (Hod: ${roll})`, `Rod Valen zatiaľ zostáva neutrálny (potrebuješ 5–6).`);
+        addLog(`🤝 <strong>Diplomacia (hod ${roll}):</strong> Rod Valen vyčkáva.`);
+      }
+      renderAll();
+    }
+
+    function canRegroup(unit) {
+      if (state.specialUsed || !unit || unit.faction !== state.turn) return false;
+      return state.grid[unit.r][unit.c].terrain === 'castle' && !unit.attacked && unit.hp < unit.maxHp;
+    }
+
+    function doRegroup() {
+      const unit = getUnitById(state.selectedUnitId);
+      if (!canRegroup(unit)) return;
+      state.specialUsed = true;
+      unit.hp = Math.min(unit.maxHp, unit.hp + 1);
+      unit.moved = true;
+      unit.attacked = true;
+      showDiceBanner(`🏰 Preskupenie v hrade`, `${unit.name} si doplnila +1 HP (${unit.hp}/${unit.maxHp}).`);
+      addLog(`🏰 <strong>${unit.name}</strong> sa preskupila v hrade (+1 HP).`, 'gold');
+      spawnFloatingText(unit.c, unit.r, '+1 HP', '#4ade80');
+      renderAll();
+    }
+
+    function canSabotage(unit) {
+      if (state.specialUsed || !unit || unit.faction !== state.turn) return false;
+      const tile = state.grid[unit.r][unit.c];
+      return tile.terrain === 'road' || tile.terrain === 'sabotaged';
+    }
+
+    function doSabotage() {
+      const unit = getUnitById(state.selectedUnitId);
+      if (!canSabotage(unit)) return;
+      state.specialUsed = true;
+      const tile = state.grid[unit.r][unit.c];
+      const code = crToCoord(unit.c, unit.r);
+      if (tile.terrain === 'road') {
+        tile.terrain = 'sabotaged';
+        showDiceBanner(`🚧 Sabotáž cesty (${code})`, `${unit.name} zničila úsek Kráľovninej cesty!`);
+        addLog(`🚧 <strong>${unit.name}</strong> sabotovala cestu na ${code}.`, 'gold');
+      } else {
+        tile.terrain = 'road';
+        showDiceBanner(`🛠️ Oprava cesty (${code})`, `${unit.name} opravila úsek Kráľovninej cesty!`);
+        addLog(`🛠️ <strong>${unit.name}</strong> opravila cestu na ${code}.`, 'gold');
+      }
+      renderAll();
+    }
+
+    function endTurn() {
+      if (state.gameOver) return;
+      state.selectedUnitId = null;
+      state.reachable.clear();
+      state.attackable.clear();
+      state.specialUsed = false;
+
+      if (state.turn === 'alliance') {
+        state.turn = 'loyalists';
+        resetUnitsFor('loyalists');
+        if (state.round === 4) spawnLoyalistReinforcements();
+        addLog(`🛡️ <strong>Kolo ${state.round} – na ťahu sú Lojalisti.</strong>`, 'turn');
+      } else {
+        // Koniec kola: kontrola GreyKeepu (H5, I5)
+        const h5 = getUnitAt(7, 4);
+        const i5 = getUnitAt(8, 4);
+        const allianceInKeep = (h5 && h5.faction === 'alliance') || (i5 && i5.faction === 'alliance');
+        const loyalistInKeep = (h5 && h5.faction === 'loyalists') || (i5 && i5.faction === 'loyalists');
+
+        if (allianceInKeep && !loyalistInKeep) {
+          triggerVictory('alliance', 'Aliancia dobyla a udržala GreyKeep (H5/I5) na konci kola!');
+          return;
+        }
+        if (state.round >= state.maxRounds) {
+          triggerVictory('loyalists', 'Lojalisti kráľovnej Lyssandry udržali GreyKeep do konca 6. kola!');
+          return;
+        }
+
+        state.round += 1;
+        state.turn = 'alliance';
+        resetUnitsFor('alliance');
+        addLog(`⚔️ <strong>Kolo ${state.round} – na ťahu je Aliancia.</strong>`, 'turn');
+      }
+
+      renderAll();
+      if (isAiTurn()) runAiTurn();
+    }
+
+    function resetUnitsFor(faction) {
+      state.units.forEach(u => {
+        if (u.hp > 0 && u.faction === faction) {
+          u.moved = false;
+          u.attacked = false;
+        }
+      });
+    }
+
+    function spawnLoyalistReinforcements() {
+      const spots = ['N5','M4','M5','N4','L5'].map(coordToCR);
+      const spot = spots.find(s => !getUnitAt(s.c, s.r));
+      if (spot) {
+        const nextId = Math.max(...state.units.map(u => u.id)) + 1;
+        state.units.push({
+          id: nextId,
+          faction: 'loyalists',
+          type: 'cavalry',
+          house: 'Koruna',
+          name: 'Kráľovská jazda',
+          c: spot.c,
+          r: spot.r,
+          hp: 2,
+          maxHp: 2,
+          moved: false,
+          attacked: false
+        });
+        showDiceBanner(`🎺 POSILY DORAZILI!`, `Kráľovská jazda dorazila na ${crToCoord(spot.c, spot.r)}!`);
+        addLog(`🎺 <strong>4. kolo – Posily:</strong> Kráľovská jazda dorazila na ${crToCoord(spot.c, spot.r)}!`, 'gold');
+      }
+    }
+
+    function checkImmediateVictory() {
+      if (state.gameOver) return;
+      const aliveA = state.units.filter(u => u.hp > 0 && u.faction === 'alliance').length;
+      const aliveL = state.units.filter(u => u.hp > 0 && u.faction === 'loyalists').length;
+
+      if (aliveL === 0) {
+        triggerVictory('alliance', 'Všetky jednotky Lojalistov boli zničené!');
+        return;
+      }
+      if (aliveA === 0) {
+        triggerVictory('loyalists', 'Všetky jednotky Aliancie boli zničené!');
+        return;
+      }
+
+      // Lojalisti vyhrávajú aj pri dobytí The Twins (C4) alebo Tábora Draven (B7)
+      const twins = coordToCR('C4');
+      const camp = coordToCR('B7');
+      const uTwins = getUnitAt(twins.c, twins.r);
+      const uCamp = getUnitAt(camp.c, camp.r);
+      if ((uTwins && uTwins.faction === 'loyalists') || (uCamp && uCamp.faction === 'loyalists')) {
+        triggerVictory('loyalists', 'Lojalisti dobyli kľúčovú pevnosť Aliancie (The Twins / Tábor Draven)!');
+      }
+    }
+
+    function triggerVictory(winner, reason) {
+      state.gameOver = true;
+      state.aiBusy = false;
+      renderAll();
+      document.getElementById('victoryIcon').textContent = winner === 'loyalists' ? '👑' : '🔥';
+      document.getElementById('victoryTitle').textContent =
+        winner === 'loyalists' ? 'Víťazstvo Lojalistov!' : 'Víťazstvo Aliancie!';
+      document.getElementById('victoryDesc').textContent = reason;
+      document.getElementById('modalVictory').classList.remove('hidden');
+      addLog(`🏆 <strong>KONIEC HRY:</strong> ${reason}`, 'gold');
+    }
+
+    // =========================================================================
+    // 6. AI PROTIVNÍK
+    // =========================================================================
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+    async function runAiTurn() {
+      state.aiBusy = true;
+      document.getElementById('aiBadge').classList.remove('hidden');
+      renderAll();
+      await sleep(500);
+
+      const faction = state.turn;
+      const enemyFaction = faction === 'alliance' ? 'loyalists' : 'alliance';
+
+      if (canDiplomacy(faction)) {
+        doDiplomacy();
+        await sleep(700);
+      }
+
+      const myUnits = state.units.filter(u => u.hp > 0 && u.faction === faction);
+      for (const unit of myUnits) {
+        if (state.gameOver || unit.hp <= 0) continue;
+
+        if (canRegroup(unit) && unit.hp === 1) {
+          state.selectedUnitId = unit.id;
+          doRegroup();
+          await sleep(550);
+          continue;
+        }
+
+        let targets = [...computeAttackable(unit)]
+          .map(id => getUnitById(id))
+          .filter(t => t && t.faction === enemyFaction);
+
+        if (targets.length === 0 || (faction === 'alliance' && !getUnitAt(7, 4))) {
+          const reachable = computeReachable(unit);
+          if (reachable.size > 0) {
+            const best = chooseBestAiMove(unit, reachable, faction, enemyFaction);
+            if (best) {
+              moveUnit(unit, best.c, best.r);
+              renderAll();
+              await sleep(480);
+              if (state.gameOver) break;
+            }
+          }
+        }
+
+        targets = [...computeAttackable(unit)]
+          .map(id => getUnitById(id))
+          .filter(t => t && t.faction === enemyFaction);
+
+        if (targets.length > 0 && !unit.attacked) {
+          targets.sort((a, b) => a.hp - b.hp);
+          resolveCombat(unit, targets[0]);
+          renderAll();
+          await sleep(650);
+        }
+      }
+
+      state.aiBusy = false;
+      document.getElementById('aiBadge').classList.add('hidden');
+      if (!state.gameOver) endTurn();
+    }
+
+    function chooseBestAiMove(unit, reachable, faction, enemyFaction) {
+      const enemies = state.units.filter(u => u.hp > 0 && u.faction === enemyFaction);
+      const gk = coordToCR('H5');
+      let best = null;
+      let bestScore = -Infinity;
+
+      for (const [k] of reachable.entries()) {
+        const [c, r] = k.split(',').map(Number);
+        let score = 0;
+
+        if (faction === 'alliance') {
+          score -= hexDistance(c, r, gk.c, gk.r) * 11;
+          if ((c === 7 && r === 4) || (c === 8 && r === 4)) score += 90;
+        } else {
+          if ((unit.c === 7 && unit.r === 4) && unit.type === 'infantry') score -= 35;
+          score -= hexDistance(c, r, gk.c, gk.r) * 6;
+          if (c === 7 && r === 4) score += 45;
+        }
+
+        const range = UNIT_TYPES[unit.type].range;
+        if (enemies.some(e => hexDistance(c, r, e.c, e.r) <= range)) score += 20;
+        score += TERRAIN[state.grid[r][c].terrain].def * 4;
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = { c, r };
+        }
+      }
+      return best;
+    }
+
+    // =========================================================================
+    // 7. VYKRESĽOVANIE HEXOVEJ MRIEŽKY, ŽETÓNOV (SPRITE + FALLBACK) A UI
+    // =========================================================================
+    function applyGridTransform() {
+      const g = document.getElementById('gridTransformGroup');
+      // Škálovanie okolo stredu 800, 450
+      const cx = 800, cy = 450;
+      const s = gridCfg.scale;
+      const tx = gridCfg.offX + cx * (1 - s);
+      const ty = gridCfg.offY + cy * (1 - s);
+      g.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${s.toFixed(3)})`);
+    }
+
+    function renderAll() {
+      applyGridTransform();
+      renderHexGridAndUnits();
+      renderSidebar();
+    }
+
+    function renderHexGridAndUnits() {
+      const layerHexes = document.getElementById('layerHexes');
+      const layerHighlights = document.getElementById('layerHighlights');
+      const layerCoords = document.getElementById('layerCoords');
+      const layerUnits = document.getElementById('layerUnits');
+
+      layerHexes.innerHTML = '';
+      layerHighlights.innerHTML = '';
+      layerCoords.innerHTML = '';
+      layerUnits.innerHTML = '';
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const tile = state.grid[r][c];
+          const { x, y } = hexToPixel(c, r);
+          const k = keyOf(c, r);
+          const code = crToCoord(c, r);
+
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+          poly.setAttribute('points', hexPoints(x, y));
+          poly.setAttribute('class', 'hex-cell');
+          poly.setAttribute('fill', tile.terrain === 'sabotaged' ? 'rgba(143, 29, 36, 0.24)' : 'rgba(255,255,255,0.001)');
+          poly.setAttribute('stroke', `rgba(45, 30, 15, ${gridCfg.opacity})`);
+          poly.setAttribute('stroke-width', '1.8');
+          poly.addEventListener('click', () => onHexClick(c, r));
+          layerHexes.appendChild(poly);
+
+          // Sabotovaná cesta – viditeľný symbol
+          if (tile.terrain === 'sabotaged') {
+            layerHighlights.innerHTML += `
+              <g pointer-events="none" opacity="0.9">
+                <circle cx="${x}" cy="${y}" r="14" fill="rgba(143,29,36,0.75)" stroke="#eccd82" stroke-width="1.5"/>
+                <text x="${x}" y="${y + 5}" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">✕</text>
+              </g>`;
+          }
+
+          // Dosiahnuteľné hexy
+          if (state.reachable.has(k)) {
+            const hl = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            hl.setAttribute('points', hexPoints(x, y, HEX_R - 4));
+            hl.setAttribute('fill', 'rgba(45, 212, 191, 0.28)');
+            hl.setAttribute('stroke', '#2dd4bf');
+            hl.setAttribute('stroke-width', '3');
+            hl.setAttribute('pointer-events', 'none');
+            layerHighlights.appendChild(hl);
+          }
+
+          // Súradnice (A1–N8)
+          if (gridCfg.showCoords) {
+            layerCoords.innerHTML += `
+              <text x="${x}" y="${y - HEX_R + 18}" text-anchor="middle"
+                fill="rgba(35, 22, 10, ${Math.max(0.35, gridCfg.opacity)})"
+                stroke="rgba(245, 235, 210, ${Math.max(0.35, gridCfg.opacity)})"
+                stroke-width="2.5" paint-order="stroke"
+                font-size="12" font-weight="700" pointer-events="none">${code}</text>`;
+          }
+        }
+      }
+
+      // Jednotky
+      for (const u of state.units) {
+        if (u.hp <= 0) continue;
+        const { x, y } = hexToPixel(u.c, u.r);
+        const isSelected = u.id === state.selectedUnitId;
+        const isTarget = state.attackable.has(u.id);
+        const exhausted = (u.faction === state.turn && u.moved && u.attacked);
+
+        const factionColors = {
+          loyalists: { bg: '#1e4273', rim: '#eccd82' },
+          alliance:  { bg: '#8f1d24', rim: '#d49a5a' },
+          neutral:   { bg: '#2d5a3c', rim: '#c7a463' }
+        }[u.faction];
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+        g.setAttribute('class', 'cursor-pointer');
+        g.setAttribute('filter', 'url(#tokenShadow)');
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onUnitClick(u);
+        });
+
+        // Zvýraznenie výberu / cieľa útoku
+        if (isTarget) {
+          g.innerHTML += `<circle cx="0" cy="0" r="39" fill="rgba(239,68,68,0.28)" stroke="#ef4444" stroke-width="4" stroke-dasharray="7 4"/>`;
+        } else if (isSelected) {
+          g.innerHTML += `<circle cx="0" cy="0" r="39" fill="rgba(236,205,130,0.25)" stroke="#eccd82" class="pulse-ring"/>`;
+        }
+
+        // Vnútro žetónu (Sprite PNG alebo vektorový fallback)
+        const tokenMarkup = buildUnitTokenGraphic(u, factionColors);
+        g.innerHTML += `
+          <g opacity="${exhausted ? 0.62 : 1}">
+            ${tokenMarkup}
+            <circle cx="0" cy="0" r="32" fill="none" stroke="${factionColors.rim}" stroke-width="3.5" />
+          </g>
+        `;
+
+        // Štítok rodu + HP bodky pod žetónom
+        const pipSpacing = 11;
+        const startX = -((u.maxHp - 1) * pipSpacing) / 2;
+        let pips = '';
+        for (let i = 0; i < u.maxHp; i++) {
+          pips += `<circle cx="${startX + i * pipSpacing}" cy="39" r="4.2" fill="${i < u.hp ? '#4ade80' : '#2a1f17'}" stroke="#140d08" stroke-width="1.3" />`;
+        }
+
+        g.innerHTML += `
+          <rect x="-28" y="21" width="56" height="14" rx="4" fill="rgba(22,15,10,0.88)" stroke="${factionColors.rim}" stroke-width="0.9"/>
+          <text x="0" y="31" text-anchor="middle" fill="#f5e6c4" font-size="9.5" font-weight="700">${u.house}</text>
+          ${pips}
+        `;
+
+        layerUnits.appendChild(g);
+      }
+    }
+
+    function buildUnitTokenGraphic(u, colors) {
+      // Ak je načítaný sprite obrázok pre danú frakciu, orežeme príslušný kruhový žetón
+      if (u.faction === 'neutral' && sprites.valen.loaded) {
+        return `
+          <g clip-path="url(#unitClip)">
+            <image href="${sprites.valen.src}" x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid slice" />
+          </g>`;
+      }
+
+      const spriteKey = u.faction === 'loyalists' ? 'loyalists' : (u.faction === 'alliance' ? 'alliance' : null);
+      if (spriteKey && sprites[spriteKey].loaded) {
+        // 16:9 obrázok s 3 kruhovými žetónmi vedľa seba: Infantry vľavo, Cavalry stred, Archers vpravo
+        const slotIndex = u.type === 'infantry' ? 0 : (u.type === 'cavalry' ? 1 : 2);
+        const imgW = 228;
+        const imgH = 128;
+        // Stredy 3 žetónov v 16:9 sprite (približne 18%, 50%, 82% šírky)
+        const centers = [imgW * 0.18, imgW * 0.50, imgW * 0.82];
+        const imgX = -centers[slotIndex];
+        const imgY = -imgH / 2;
+        return `
+          <g clip-path="url(#unitClip)">
+            <circle cx="0" cy="0" r="32" fill="${colors.bg}" />
+            <image href="${sprites[spriteKey].src}" x="${imgX.toFixed(1)}" y="${imgY.toFixed(1)}" width="${imgW}" height="${imgH}" />
+          </g>`;
+      }
+
+      // Čistý stredoveký vektorový fallback
+      let icon = '';
+      if (u.type === 'infantry') {
+        icon = `
+          <path d="M-11,-11 L11,-11 L9,4 L0,13 L-9,4 Z" fill="#efe3c8" stroke="#1e140c" stroke-width="1.8"/>
+          <line x1="13" y1="12" x2="-13" y2="-14" stroke="#eccd82" stroke-width="3" stroke-linecap="round"/>`;
+      } else if (u.type === 'cavalry') {
+        icon = `<path d="M-12,11 Q-9,-9 2,-13 L13,-6 L8,2 L2,0 L5,11 Z" fill="#efe3c8" stroke="#1e140c" stroke-width="1.8"/>`;
+      } else {
+        icon = `
+          <path d="M-6,-13 Q13,0 -6,13" fill="none" stroke="#eccd82" stroke-width="3" stroke-linecap="round"/>
+          <line x1="-6" y1="-13" x2="-6" y2="13" stroke="#efe3c8" stroke-width="1.4"/>
+          <line x1="-13" y1="0" x2="14" y2="0" stroke="#ffffff" stroke-width="2.2"/>`;
+      }
+
+      return `
+        <circle cx="0" cy="0" r="31" fill="${colors.bg}" />
+        <circle cx="0" cy="0" r="26" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" />
+        ${icon}
+      `;
+    }
+
+    function spawnFloatingText(c, r, text, color) {
+      const { x, y } = hexToPixel(c, r);
+      const layer = document.getElementById('layerEffects');
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${x}, ${y - 25})`);
+      g.innerHTML = `<text class="combat-float" x="0" y="0" text-anchor="middle" fill="${color}" stroke="#120b06" stroke-width="3.5" paint-order="stroke" font-size="20" font-weight="800">${text}</text>`;
+      layer.appendChild(g);
+      setTimeout(() => g.remove(), 1650);
+    }
+
+    function onHexClick(c, r) {
+      if (state.gameOver || state.aiBusy || isAiTurn()) return;
+      const occupant = getUnitAt(c, r);
+      if (occupant) {
+        onUnitClick(occupant);
+        return;
+      }
+      const selected = getUnitById(state.selectedUnitId);
+      if (selected && state.reachable.has(keyOf(c, r))) {
+        moveUnit(selected, c, r);
+        state.reachable.clear();
+        state.attackable = computeAttackable(selected);
+        renderAll();
+      } else {
+        state.selectedUnitId = null;
+        state.reachable.clear();
+        state.attackable.clear();
+        renderAll();
+      }
+    }
+
+    function onUnitClick(clicked) {
+      if (state.gameOver || state.aiBusy || isAiTurn()) return;
+      const selected = getUnitById(state.selectedUnitId);
+
+      if (selected && state.attackable.has(clicked.id)) {
+        resolveCombat(selected, clicked);
+        state.selectedUnitId = null;
+        state.reachable.clear();
+        state.attackable.clear();
+        renderAll();
+        return;
+      }
+
+      if (clicked.faction === state.turn) {
+        selectUnit(clicked.id);
+      }
+    }
+
+    function renderSidebar() {
+      document.getElementById('roundDisplay').textContent = `Kolo ${state.round} / ${state.maxRounds}`;
+      document.getElementById('headerRound').textContent = `Kolo ${state.round} / ${state.maxRounds}`;
+
+      const badge = document.getElementById('factionBadge');
+      const headerTurn = document.getElementById('headerTurn');
+      if (state.turn === 'alliance') {
+        badge.textContent = '⚔️ Aliancia na ťahu';
+        badge.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-[#e0a267] bg-[#8f1d24] text-white shadow';
+        headerTurn.textContent = 'Aliancia na ťahu';
+        headerTurn.className = 'font-semibold text-red-300';
+      } else {
+        badge.textContent = '🛡️ Lojalisti na ťahu';
+        badge.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-[#eccd82] bg-[#1e4273] text-white shadow';
+        headerTurn.textContent = 'Lojalisti na ťahu';
+        headerTurn.className = 'font-semibold text-blue-300';
+      }
+
+      const modeNames = { loyalists: 'Lojalisti vs AI', alliance: 'Aliancia vs AI', hotseat: '2 hráči (Hotseat)' };
+      document.getElementById('modeDisplay').textContent = `Režim: ${modeNames[state.mode]}`;
+      document.getElementById('reinforcementDisplay').textContent = state.round >= 4 ? 'Posily: Na bojisku ✓' : 'Posily: 4. kolo';
+
+      const card = document.getElementById('selectedUnitCard');
+      const u = getUnitById(state.selectedUnitId);
+      if (!u) {
+        card.innerHTML = `<p class="text-xs text-[#cbb692]">Klikni na svoju jednotku na mape pre pohyb alebo útok.</p>`;
+      } else {
+        const st = UNIT_TYPES[u.type];
+        const tName = TERRAIN[state.grid[u.r][u.c].terrain].name;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-fantasy font-bold text-sm text-[#eccd82]">${u.name}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded bg-[#18110c] border border-[#6b5031]">${crToCoord(u.c, u.r)} • HP ${u.hp}/${u.maxHp}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center my-2">
+            <div class="bg-[#18110c] rounded p-1 border border-[#473526]"><div class="text-[10px] text-[#bfa882]">ATK</div><div class="font-bold text-sm">${st.atk}</div></div>
+            <div class="bg-[#18110c] rounded p-1 border border-[#473526]"><div class="text-[10px] text-[#bfa882]">DEF</div><div class="font-bold text-sm">${st.def}</div></div>
+            <div class="bg-[#18110c] rounded p-1 border border-[#473526]"><div class="text-[10px] text-[#bfa882]">MOV</div><div class="font-bold text-sm">${st.mov}</div></div>
+          </div>
+          <div class="text-[11px] text-[#e5d5b5] mb-1"><strong>Terén:</strong> ${tName}</div>
+          <div class="text-[11px] text-[#bfa882] italic">${st.ability}</div>
+        `;
+      }
+
+      const disabledAll = state.gameOver || state.aiBusy || isAiTurn();
+      document.getElementById('specialStatus').textContent = state.specialUsed ? 'Použitá' : 'Dostupná';
+      document.getElementById('specialStatus').className = state.specialUsed
+        ? 'text-[11px] font-semibold text-stone-400'
+        : 'text-[11px] font-semibold text-emerald-400';
+
+      document.getElementById('btnDiplomacy').disabled = disabledAll || !canDiplomacy(state.turn);
+      document.getElementById('btnRegroup').disabled = disabledAll || !canRegroup(u);
+      document.getElementById('btnSabotage').disabled = disabledAll || !canSabotage(u);
+      document.getElementById('btnEndTurn').disabled = disabledAll;
+    }
+
+    let bannerTimer = null;
+    function showDiceBanner(title, body) {
+      const el = document.getElementById('diceBanner');
+      document.getElementById('diceBannerTitle').textContent = title;
+      document.getElementById('diceBannerBody').textContent = body;
+      el.classList.remove('hidden');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+    }
+
+    function addLog(html, style = 'normal') {
+      const log = document.getElementById('combatLog');
+      const div = document.createElement('div');
+      div.className = style === 'gold' ? 'border-l-2 border-[#cfa349] pl-2 text-[#f3dca0]'
+                    : style === 'hit'  ? 'border-l-2 border-red-500 pl-2'
+                    : style === 'turn' ? 'bg-[#18110c] px-2 py-1 rounded text-[#eccd82] mt-1'
+                    : 'pl-1 text-[#d6c5a5]';
+      div.innerHTML = html;
+      log.prepend(div);
+    }
+
+    // =========================================================================
+    // 8. NAČÍTANIE MAPY, SPRITOV A OVLÁDANIE MRIEŽKY
+    // =========================================================================
+    function initAssetsAndEvents() {
+      // Automatický pokus o načítanie ./riverlands-map.png
+      const mapImg = document.getElementById('customMapImg');
+      mapImg.onload = () => {
+        mapImg.classList.remove('hidden');
+        document.getElementById('fallbackMapSvg').classList.add('hidden');
+        document.getElementById('mapSourceBadge').textContent = 'Podklad: Vlastná ilustrovaná mapa ✓';
+      };
+      mapImg.onerror = () => {
+        mapImg.classList.add('hidden');
+        document.getElementById('fallbackMapSvg').classList.remove('hidden');
+      };
+
+      // Pokus o načítanie PNG žetónov z ./assets/
+      Object.keys(sprites).forEach(k => {
+        const img = new Image();
+        img.onload = () => { sprites[k].loaded = true; renderAll(); };
+        img.src = sprites[k].src;
+      });
+
+      // Tlačidlo Nahrať vlastnú mapu z počítača
+      const fileInput = document.getElementById('mapFileInput');
+      document.getElementById('btnUploadMap').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        mapImg.src = url;
+        document.getElementById('mapSourceBadge').textContent = `Podklad: ${file.name} ✓`;
+      });
+
+      // Popover: Nastavenie mriežky
+      const panel = document.getElementById('gridSettingsPanel');
+      document.getElementById('btnGridSettings').addEventListener('click', (e) => {
+        e.stopPropagation();
+        panel.classList.toggle('hidden');
+      });
+      document.addEventListener('click', (e) => {
+        if (!panel.contains(e.target) && e.target.id !== 'btnGridSettings') {
+          panel.classList.add('hidden');
+        }
+      });
+
+      const bindSlider = (id, labelId, prop, fmt, div = 1) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          gridCfg[prop] = Number(el.value) / div;
+          document.getElementById(labelId).textContent = fmt(el.value);
+          renderAll();
+        });
+      };
+      bindSlider('slOpacity', 'valOpacity', 'opacity', v => `${v}%`, 100);
+      bindSlider('slOffX', 'valOffX', 'offX', v => `${v} px`, 1);
+      bindSlider('slOffY', 'valOffY', 'offY', v => `${v} px`, 1);
+      bindSlider('slScale', 'valScale', 'scale', v => `${v}%`, 100);
+
+      document.getElementById('chkCoords').addEventListener('change', (e) => {
+        gridCfg.showCoords = e.target.checked;
+        renderAll();
+      });
+
+      document.getElementById('btnResetGrid').addEventListener('click', () => {
+        gridCfg.opacity = 0.55; gridCfg.offX = 0; gridCfg.offY = 0; gridCfg.scale = 1; gridCfg.showCoords = true;
+        document.getElementById('slOpacity').value = 55; document.getElementById('valOpacity').textContent = '55%';
+        document.getElementById('slOffX').value = 0;     document.getElementById('valOffX').textContent = '0 px';
+        document.getElementById('slOffY').value = 0;     document.getElementById('valOffY').textContent = '0 px';
+        document.getElementById('slScale').value = 100;  document.getElementById('valScale').textContent = '100%';
+        document.getElementById('chkCoords').checked = true;
+        renderAll();
+      });
+
+      // Herné tlačidlá
+      document.getElementById('btnEndTurn').addEventListener('click', endTurn);
+      document.getElementById('btnDiplomacy').addEventListener('click', doDiplomacy);
+      document.getElementById('btnRegroup').addEventListener('click', doRegroup);
+      document.getElementById('btnSabotage').addEventListener('click', doSabotage);
+      document.getElementById('btnNewGame').addEventListener('click', openModeModal);
+      document.getElementById('btnRules').addEventListener('click', () => document.getElementById('modalRules').classList.remove('hidden'));
+      document.getElementById('btnCloseRules').addEventListener('click', () => document.getElementById('modalRules').classList.add('hidden'));
+    }
+
+    window.onload = function () {
+      state.grid = buildInitialGrid();
+      state.units = buildInitialUnits();
+      renderFallbackParchmentMap();
+      initAssetsAndEvents();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
