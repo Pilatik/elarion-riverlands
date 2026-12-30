@@ -174,9 +174,9 @@
           <div>
             <div class="flex justify-between text-[#cbb692] mb-0.5">
               <span>Priehľadnosť mriežky</span>
-              <span id="valOpacity">55%</span>
+              <span id="valOpacity">0%</span>
             </div>
-            <input id="slOpacity" type="range" min="0" max="100" value="55" class="w-full accent-[#cfa349]" />
+            <input id="slOpacity" type="range" min="0" max="100" value="0" class="w-full accent-[#cfa349]" />
           </div>
           <div>
             <div class="flex justify-between text-[#cbb692] mb-0.5">
@@ -202,7 +202,7 @@
 
           <label class="flex items-center justify-between pt-1 border-t border-[#4a3728] cursor-pointer">
             <span class="text-[#e8dbc0]">Zobraziť súradnice (A1–N8)</span>
-            <input id="chkCoords" type="checkbox" checked class="accent-[#cfa349] w-4 h-4" />
+            <input id="chkCoords" type="checkbox" class="accent-[#cfa349] w-4 h-4" />
           </label>
         </div>
       </div>
@@ -426,12 +426,13 @@
     const ROWS = 8;  // 1 .. 8
     const COL_LETTERS = 'ABCDEFGHIJKLMN'.split('');
 
-    // Geometria pointy-top hexov tak, aby 14x8 presne sadlo na 1600x900 (16:9)
-    const HEX_R = 62;
-    const HEX_W = Math.sqrt(3) * HEX_R; // ~107.38
-    const HEX_H = 2 * HEX_R;            // 124
-    const BASE_OFF_X = 66;
-    const BASE_OFF_Y = 92;
+    // Ploché hexy a zvislo posunuté stĺpce zodpovedajú mriežke v mape Riverlands.
+    const HEX_R_X = 65;
+    const HEX_R_Y = 55;
+    const HEX_STEP_X = 100;
+    const HEX_STEP_Y = 104;
+    const BASE_OFF_X = 180;
+    const BASE_OFF_Y = 80;
 
     const TERRAIN = {
       plains:    { name: 'Rovina',           cost: 1,        def: 0 },
@@ -458,11 +459,11 @@
 
     // Nastavenia zarovnania mriežky
     const gridCfg = {
-      opacity: 0.55,
+      opacity: 0,
       offX: 0,
       offY: 0,
       scale: 1.0,
-      showCoords: true
+      showCoords: false
     };
 
     // Globálny stav hry
@@ -482,7 +483,7 @@
     };
 
     // =========================================================================
-    // 2. SÚRADNICE A HEXOVÁ MATEMATIKA (A1–N8, pointy-top odd-r)
+    // 2. SÚRADNICE A HEXOVÁ MATEMATIKA (A1–N8, flat-top odd-q)
     // =========================================================================
     function coordToCR(coord) {
       const col = COL_LETTERS.indexOf(coord[0].toUpperCase());
@@ -497,23 +498,23 @@
     function keyOf(c, r) { return `${c},${r}`; }
 
     function hexToPixel(c, r) {
-      const x = BASE_OFF_X + c * HEX_W + (r % 2 === 1 ? HEX_W / 2 : 0);
-      const y = BASE_OFF_Y + r * (HEX_H * 0.75);
+      const x = BASE_OFF_X + c * HEX_STEP_X;
+      const y = BASE_OFF_Y + r * HEX_STEP_Y - (c % 2 === 1 ? HEX_STEP_Y / 2 : 0);
       return { x, y };
     }
 
-    function hexPoints(cx, cy, radius = HEX_R - 1) {
+    function hexPoints(cx, cy, scale = 1) {
       const pts = [];
       for (let i = 0; i < 6; i++) {
-        const angle = (Math.PI / 180) * (60 * i - 30);
-        pts.push(`${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`);
+        const angle = (Math.PI / 180) * (60 * i);
+        pts.push(`${(cx + HEX_R_X * scale * Math.cos(angle)).toFixed(1)},${(cy + HEX_R_Y * scale * Math.sin(angle)).toFixed(1)}`);
       }
       return pts.join(' ');
     }
 
     function offsetToCube(c, r) {
-      const q = c - (r - (r & 1)) / 2;
-      const z = r;
+      const q = c;
+      const z = r - Math.ceil(c / 2);
       const y = -q - z;
       return { x: q, y, z };
     }
@@ -525,9 +526,9 @@
     }
 
     function getNeighbors(c, r) {
-      const dirs = (r % 2 === 0)
-        ? [[-1, 0], [1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]]
-        : [[-1, 0], [1, 0], [0, -1], [1, -1], [0, 1], [1, 1]];
+      const dirs = (c % 2 === 0)
+        ? [[-1, 0], [-1, 1], [1, 0], [1, 1], [0, -1], [0, 1]]
+        : [[-1, -1], [-1, 0], [1, -1], [1, 0], [0, -1], [0, 1]];
       const res = [];
       for (const [dc, dr] of dirs) {
         const nc = c + dc, nr = r + dr;
@@ -571,8 +572,8 @@
       // Sabotovaný úsek cesty na L5 (v0.2)
       setCoords(['L5'], 'sabotaged', true);
 
-      // Mosty (C4 The Twins, G5 Stone Bridge, I6 South Bridge)
-      setCoords(['C4','G5','I6'], 'bridge');
+      // Mosty podľa ich skutočnej polohy na mape (The Twins, centrálny a južný most)
+      setCoords(['B5','G5','I7'], 'bridge');
       // G5 je zároveň súčasťou Queen's Road
       grid[4][6].isQueensRoad = true;
 
@@ -606,7 +607,7 @@
         // Aliancia (5 jednotiek)
         mk('alliance', 'cavalry',  'Torren', 'Jazda Torren',   'A1'),
         mk('alliance', 'infantry', 'Torren', 'Pechota Torren', 'B3'),
-        mk('alliance', 'archers',  'Torren', 'Strelci Torren', 'C4'),
+        mk('alliance', 'archers',  'Torren', 'Strelci Torren',   'B5'),
         mk('alliance', 'infantry', 'Balysk', 'Pechota Balysk', 'B7'),
         mk('alliance', 'cavalry',  'Draven', 'Jazda Draven',   'C7'),
 
@@ -631,7 +632,7 @@
         return hexToPixel(c, r);
       };
 
-      const riverMain = ['A3','B4','C4','D5','E5','F5','G5','H4','I4','J3','K2','K1'].map(pt);
+      const riverMain = ['A3','B4','B5','C4','D5','E5','F5','G5','H4','I4','J3','K2','K1'].map(pt);
       const riverSouth = ['G5','H6','I6','I7','J8'].map(pt);
       const roadPath = ['A1','B2','C2','D2','E3','F3','G4','G5','H5','I5','J5','K5','L5','M5','N5'].map(pt);
 
@@ -689,8 +690,9 @@
         </g>
 
         <!-- Mosty -->
+        <rect x="${pt('B5').x - 26}" y="${pt('B5').y - 12}" width="52" height="24" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
         <rect x="${pt('G5').x - 26}" y="${pt('G5').y - 12}" width="52" height="24" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
-        <rect x="${pt('I6').x - 24}" y="${pt('I6').y - 11}" width="48" height="22" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
+        <rect x="${pt('I7').x - 24}" y="${pt('I7').y - 11}" width="48" height="22" rx="4" fill="#9c8a6b" stroke="#4a3b26" stroke-width="2"/>
 
         <!-- Pevnosti a popisy -->
         <g font-family="Cinzel, Georgia, serif" fill="#3a2818" font-weight="700" text-anchor="middle">
@@ -1242,7 +1244,7 @@
           // Dosiahnuteľné hexy
           if (state.reachable.has(k)) {
             const hl = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-            hl.setAttribute('points', hexPoints(x, y, HEX_R - 4));
+            hl.setAttribute('points', hexPoints(x, y, 0.9));
             hl.setAttribute('fill', 'rgba(45, 212, 191, 0.28)');
             hl.setAttribute('stroke', '#2dd4bf');
             hl.setAttribute('stroke-width', '3');
@@ -1253,7 +1255,7 @@
           // Súradnice (A1–N8)
           if (gridCfg.showCoords) {
             layerCoords.innerHTML += `
-              <text x="${x}" y="${y - HEX_R + 18}" text-anchor="middle"
+              <text x="${x}" y="${y - HEX_R_Y + 18}" text-anchor="middle"
                 fill="rgba(35, 22, 10, ${Math.max(0.35, gridCfg.opacity)})"
                 stroke="rgba(245, 235, 210, ${Math.max(0.35, gridCfg.opacity)})"
                 stroke-width="2.5" paint-order="stroke"
@@ -1566,12 +1568,12 @@
       });
 
       document.getElementById('btnResetGrid').addEventListener('click', () => {
-        gridCfg.opacity = 0.55; gridCfg.offX = 0; gridCfg.offY = 0; gridCfg.scale = 1; gridCfg.showCoords = true;
-        document.getElementById('slOpacity').value = 55; document.getElementById('valOpacity').textContent = '55%';
+        gridCfg.opacity = 0; gridCfg.offX = 0; gridCfg.offY = 0; gridCfg.scale = 1; gridCfg.showCoords = false;
+        document.getElementById('slOpacity').value = 0; document.getElementById('valOpacity').textContent = '0%';
         document.getElementById('slOffX').value = 0;     document.getElementById('valOffX').textContent = '0 px';
         document.getElementById('slOffY').value = 0;     document.getElementById('valOffY').textContent = '0 px';
         document.getElementById('slScale').value = 100;  document.getElementById('valScale').textContent = '100%';
-        document.getElementById('chkCoords').checked = true;
+        document.getElementById('chkCoords').checked = false;
         renderAll();
       });
 

@@ -36,6 +36,8 @@ Pohyb a obrana závisia od typu hexu na mape:
 | Most (Stone Bridge) | 1 | Obranca +1 DEF | Strategické hrdlo, na hexe môže stáť len 1 jednotka |
 | Hrad (Castle / Keep) | 1 | Obranca +1 DEF | Umožňuje regeneráciu (+1 HP cez špeciálnu akciu) |
 
+Na mape Riverlands sú mosty na hexoch **B5 (The Twins), G5 a I7**.
+
 ---
 
 ## 4. Priebeh jedného kola (Core Loop)
@@ -61,7 +63,7 @@ V každom kole najprv odohrá celý ťah **Aliancia** (útočník) a následne *
 ### Aliancia (Draven / Torren / Balysk) – 5 jednotiek
 - **A1 (Riverlands Pass):** 1x Jazda rodu Torren (prieskumníci)
 - **B3 (House Torren):** 1x Pechota rodu Torren
-- **C4 (The Twins):** 1x Strelci rodu Torren (strážia západný most)
+- **B5 (západný most pri The Twins):** 1x Strelci rodu Torren
 - **B7 (Tábor Draven/Shad/Balysk):** 1x Pechota rodu Balysk
 - **C7 (Tábor Draven/Shad/Balysk):** 1x Jazda rodu Draven
 
